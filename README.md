@@ -29,3 +29,7 @@ The simple interest is **100**, and the total amount is **1,100**.
 4. Calculate the simple interest using the formula above.
 
 This project is intended for learning basic calculations and introductory scripting concepts.
+
+## Run the smoke tests
+
+From the repository root, run `bash tests/smoke.sh` (requires Bash and awk). The suite checks normal and decimal inputs, zero interest, and rejected input.
