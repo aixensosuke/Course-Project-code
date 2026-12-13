@@ -21,3 +21,10 @@ check zero_rate $'1000\n0\n2\n' 0 'Simple interest: 0.00'
 check negative $'-1000\n5\n2\n' 1 "$invalid"
 check malformed $'1000\nnot-a-rate\n2\n' 1 "$invalid"
 check missing_input $'1000\n5\n' 1 "$invalid"
+
+# Simulate a failed calculator dependency without changing the caller's PATH.
+(
+  awk() { return 2; }
+  export -f awk
+  check awk_failure $'1000\n5\n2\n' 1 'Error: Could not calculate simple interest (awk failed).'
+)
