@@ -14,8 +14,12 @@ if [[ ! "$principal" =~ ^[0-9]+([.][0-9]+)?$ ||
   exit 1
 fi
 
-if ! interest=$(awk -v p="$principal" -v r="$rate" -v t="$time" 'BEGIN { printf "%.2f", (p * r * t) / 100 }'); then
+if ! interest=$(LC_ALL=C awk -v p="$principal" -v r="$rate" -v t="$time" 'BEGIN { printf "%.2f", (p * r * t) / 100 }'); then
   echo "Error: Could not calculate simple interest (awk failed)." >&2
+  exit 1
+fi
+if [[ ! "$interest" =~ ^[0-9]+[.][0-9]{2}$ ]]; then
+  echo "Error: The interest calculation exceeded the supported numeric range." >&2
   exit 1
 fi
 printf "Simple interest: %s\n" "$interest"
