@@ -28,3 +28,10 @@ check missing_input $'1000\n5\n' 1 "$invalid"
   export -f awk
   check awk_failure $'1000\n5\n2\n' 1 'Error: Could not calculate simple interest (awk failed).'
 )
+
+# The percentage conversion must not overflow a representable result.
+printf -v large_principal '1%0308d' 0
+printf -v huge_input '%s\n100\n1\n' "$large_principal"
+check percentage_before_multiplication "$huge_input" 0 "Simple interest: $(LC_ALL=C awk 'BEGIN {printf "%.2f", 1e308}')"
+printf -v overflow_input '%s\n200\n1\n' "$large_principal"
+check out_of_range "$overflow_input" 1 'Error: The interest calculation exceeded the supported numeric range.'

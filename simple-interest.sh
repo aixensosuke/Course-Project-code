@@ -14,7 +14,16 @@ if [[ ! "$principal" =~ ^[0-9]+([.][0-9]+)?$ ||
   exit 1
 fi
 
-if ! interest=$(LC_ALL=C awk -v p="$principal" -v r="$rate" -v t="$time" 'BEGIN { printf "%.2f", (p * r * t) / 100 }'); then
+if ! interest=$(LC_ALL=C awk -v p="$principal" -v r="$rate" -v t="$time" '
+  BEGIN {
+    p += 0; r += 0; t += 0
+    # Sort the factors so large × small balances the first multiplication.
+    if (p > r) { swap = p; p = r; r = swap }
+    if (r > t) { swap = r; r = t; t = swap }
+    if (p > r) { swap = p; p = r; r = swap }
+    printf "%.2f", ((t / 100) * p) * r
+  }
+'); then
   echo "Error: Could not calculate simple interest (awk failed)." >&2
   exit 1
 fi
