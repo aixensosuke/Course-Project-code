@@ -1,0 +1,22 @@
+name: Calculator smoke tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - name: Check Bash syntax
+        run: bash -n simple-interest.sh && bash -n tests/smoke.sh
+      - name: Run calculator smoke tests
+        run: bash tests/smoke.sh
