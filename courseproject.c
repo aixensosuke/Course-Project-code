@@ -97,22 +97,39 @@ void startTimer(int hours, int minutes, int seconds) {
     }
 }
 
+static void discardInputLine(void) {
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF) {
+        // Discard the rest of the line.
+    }
+}
+
 void inputTime() {
     int hours, minutes, seconds;
     printf("Enter time (HH MM SS): ");
-    if (scanf("%d %d %d", &hours, &minutes, &seconds) != 3) {
-        printf("Invalid input! Press any key to continue...\n");
-        while (getchar() != '\n');
+    int fields = scanf("%d %d %d", &hours, &minutes, &seconds);
+    if (fields != 3) {
+        if (fields != EOF) {
+            printf("Invalid input!\n");
+            discardInputLine();
+        }
         return;
     }
-    while (getchar() != '\n');
+    discardInputLine();
     
     printf("\n1. Use as World Clock Time\n");
     printf("2. Use as Timer\n");
     printf("Select option: ");
     
     int option;
-    scanf("%d", &option);
+    int result = scanf("%d", &option);
+    if (result == EOF) {
+        return;
+    }
+    discardInputLine();
+    if (result != 1) {
+        return;
+    }
     
     if (option == 1) {
         clearScreen();
@@ -140,8 +157,14 @@ int main() {
     while (1) {
         clearScreen();
         displayMenu();
-        scanf("%d", &choice);
-        while (getchar() != '\n');  // Clear input buffer after scanf
+        int result = scanf("%d", &choice);
+        if (result == EOF) {
+            return 0;
+        }
+        discardInputLine();
+        if (result != 1) {
+            choice = 0;  // Use the existing invalid-option path.
+        }
 
         switch (choice) {
             case 1:
