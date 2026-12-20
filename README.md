@@ -23,10 +23,19 @@ The simple interest is **100**, and the total amount is **1,100**.
 
 ## How to Use
 
-1. Enter the principal amount.
-2. Enter the annual rate of interest as a percentage.
-3. Enter the time period in years.
-4. Calculate the simple interest using the formula above.
+From the repository root, run `bash simple-interest.sh` with Bash and awk installed. Enter the principal, annual rate (for example, `5` for 5%), and time in years, one value per prompt. Use non-negative numbers with a dot for decimals; leave out commas and currency symbols.
+
+To run the same example without prompts:
+
+```sh
+printf '1000\n5\n2\n' | bash simple-interest.sh
+```
+
+```text
+Simple interest: 100.00
+```
+
+The script prints the interest, not the total balance, rounded to two decimal places.
 
 This project is intended for learning basic calculations and introductory scripting concepts.
 
