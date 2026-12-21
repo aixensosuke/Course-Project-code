@@ -9,32 +9,31 @@ void clearScreen() {
 
 struct WorldTime {
     const char* location;
-    float hour_offset;  // Changed to float for half-hour offsets
+    int offset_minutes;
 };
 
 void displayWorldTime(int base_hour, int minutes, int seconds, struct WorldTime city) {
-    float local_time = base_hour + minutes/60.0;
-    float city_time = local_time + city.hour_offset;
-    int city_hour = ((int)city_time + 24) % 24;
-    int city_minutes = minutes;
+    int city_minutes_of_day = (base_hour * 60 + minutes + city.offset_minutes + 1440) % 1440;
+    int city_hour = city_minutes_of_day / 60;
+    int city_minutes = city_minutes_of_day % 60;
     printf("  |  %-14s %02d:%02d:%02d  |\n", city.location, city_hour, city_minutes, seconds);
 }
 
-void displayAllTimes(int local_hour, int minutes, int seconds) {
+void displayAllTimes(int utc_hour, int minutes, int seconds) {
     struct WorldTime cities[] = {
-        {"Local", 0},
-        {"India", 5.5},      // UTC+5:30
-        {"New York", -4},  // UTC-4
-        {"Los Angeles", -7}, // UTC-7
-        {"Japan", 9}       // UTC+9
+        {"UTC", 0},
+        {"India", 330},
+        {"New York EST", -300},     // Fixed standard time, not daylight time.
+        {"Los Angeles PST", -480},
+        {"Japan", 540}
     };
 
     printf("  +--------------------------------+\n");
     printf("  |        World Time Clock        |\n");
     printf("  +--------------------------------+\n");
     
-    for (int i = 0; i < 5; i++) {
-        displayWorldTime(local_hour, minutes, seconds, cities[i]);
+    for (size_t i = 0; i < sizeof cities / sizeof cities[0]; i++) {
+        displayWorldTime(utc_hour, minutes, seconds, cities[i]);
     }
     
     printf("  +--------------------------------+\n");
@@ -117,7 +116,7 @@ void inputTime() {
     }
     discardInputLine();
     
-    printf("\n1. Use as World Clock Time\n");
+    printf("\n1. Use as UTC World Clock Time\n");
     printf("2. Use as Timer\n");
     printf("Select option: ");
     
@@ -132,6 +131,11 @@ void inputTime() {
     }
     
     if (option == 1) {
+        if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 ||
+            seconds < 0 || seconds > 59) {
+            puts("Invalid UTC time!");
+            return;
+        }
         clearScreen();
         displayAllTimes(hours, minutes, seconds);
     } else if (option == 2) {
@@ -170,9 +174,13 @@ int main() {
             case 1:
                 while (1) {
                     time_t now = time(NULL);
-                    struct tm *local = localtime(&now);
+                    struct tm *utc = gmtime(&now);
+                    if (!utc) {
+                        fputs("Could not read UTC time.\n", stderr);
+                        return 1;
+                    }
                     clearScreen();
-                    displayAllTimes(local->tm_hour, local->tm_min, local->tm_sec);
+                    displayAllTimes(utc->tm_hour, utc->tm_min, utc->tm_sec);
                     sleep(1);
                 }
                 break;
