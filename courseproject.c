@@ -2,6 +2,10 @@
 #include <time.h>
 #include <unistd.h>
 #include <stdlib.h>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <string.h>
 
 void clearScreen() {
     printf("\033[H\033[J");
@@ -103,19 +107,45 @@ static void discardInputLine(void) {
     }
 }
 
+// Parse bounded integer fields before converting to int.
+static int readTimeFields(int *hours, int *minutes, int *seconds) {
+    char line[128];
+    if (!fgets(line, sizeof line, stdin)) {
+        return 0;
+    }
+    if (!strchr(line, '\n') && !feof(stdin)) {
+        discardInputLine();
+        return 0;
+    }
+    char *cursor = line;
+    int *fields[] = {hours, minutes, seconds};
+    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; i++) {
+        char *end;
+        errno = 0;
+        long number = strtol(cursor, &end, 10);
+        if (end == cursor || errno == ERANGE || number < INT_MIN ||
+            number > INT_MAX || (*end && !isspace((unsigned char)*end))) {
+            return 0;
+        }
+        *fields[i] = (int)number;
+        cursor = end;
+    }
+    while (isspace((unsigned char)*cursor)) {
+        cursor++;
+    }
+    return *cursor == '\0';
+}
+
 void inputTime() {
     int hours, minutes, seconds;
     printf("Enter time (HH MM SS): ");
-    int fields = scanf("%d %d %d", &hours, &minutes, &seconds);
-    if (fields != 3) {
-        if (fields != EOF) {
+    if (!readTimeFields(&hours, &minutes, &seconds)) {
+        if (!feof(stdin)) {
             printf("Invalid input!\n");
-            discardInputLine();
         }
         return;
     }
-    discardInputLine();
-    
+
     printf("\n1. Use as UTC World Clock Time\n");
     printf("2. Use as Timer\n");
     printf("Select option: ");
@@ -139,6 +169,11 @@ void inputTime() {
         clearScreen();
         displayAllTimes(hours, minutes, seconds);
     } else if (option == 2) {
+        if (hours < 0 || hours > 99 || minutes < 0 || minutes > 59 ||
+            seconds < 0 || seconds > 59) {
+            puts("Invalid timer duration! Use 0–99 hours, 0–59 minutes and seconds.");
+            return;
+        }
         startTimer(hours, minutes, seconds);
     }
 }

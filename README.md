@@ -42,3 +42,7 @@ This project is intended for learning basic calculations and introductory script
 ## Run the smoke tests
 
 From the repository root, run `bash tests/smoke.sh` (requires Bash and awk). The suite checks normal and decimal inputs, zero interest, and rejected input.
+
+## World clock and timer (C)
+
+Compile with `cc -std=c11 -Wall -Wextra courseproject.c -o clock`, then run `./clock`. Option 3 accepts a UTC time (hours 0–23) or a timer duration (hours 0–99); minutes and seconds must each be 0–59. Run `python3 tests/clock-smoke.py` for the clock and timer regression tests.
