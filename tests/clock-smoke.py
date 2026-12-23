@@ -34,6 +34,16 @@ class ClockSmoke(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIn("Invalid input", self.run_clock(f"3\n{value}\n4\n"))
 
+    def test_menu_rejects_malformed_or_overflow_options(self):
+        for value in ("4 junk", "9999999999999999999999", "4 3"):
+            with self.subTest(value=value):
+                self.assertIn("Invalid option", self.run_clock(f"{value}\n4\n"))
+
+    def test_time_submenu_rejects_trailing_text(self):
+        output = self.run_clock("3\n0 15 30\n1 junk\n4\n")
+        self.assertIn("Invalid option", output)
+        self.assertNotIn("India          05:45:30", output)
+
     def test_world_time(self):
         self.assertIn("India          05:45:30", self.run_clock("3\n0 15 30\n1\n4\n"))
 

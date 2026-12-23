@@ -108,18 +108,17 @@ static void discardInputLine(void) {
 }
 
 // Parse bounded integer fields before converting to int.
-static int readTimeFields(int *hours, int *minutes, int *seconds) {
+static int readIntegerLine(int *const fields[], size_t field_count) {
     char line[128];
     if (!fgets(line, sizeof line, stdin)) {
-        return 0;
+        return -1;  // EOF or read error.
     }
     if (!strchr(line, '\n') && !feof(stdin)) {
         discardInputLine();
         return 0;
     }
     char *cursor = line;
-    int *fields[] = {hours, minutes, seconds};
-    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; i++) {
+    for (size_t i = 0; i < field_count; i++) {
         char *end;
         errno = 0;
         long number = strtol(cursor, &end, 10);
@@ -139,8 +138,10 @@ static int readTimeFields(int *hours, int *minutes, int *seconds) {
 void inputTime() {
     int hours, minutes, seconds;
     printf("Enter time (HH MM SS): ");
-    if (!readTimeFields(&hours, &minutes, &seconds)) {
-        if (!feof(stdin)) {
+    int *fields[] = {&hours, &minutes, &seconds};
+    int result = readIntegerLine(fields, 3);
+    if (result != 1) {
+        if (result == 0) {
             printf("Invalid input!\n");
         }
         return;
@@ -151,12 +152,10 @@ void inputTime() {
     printf("Select option: ");
     
     int option;
-    int result = scanf("%d", &option);
-    if (result == EOF) {
-        return;
-    }
-    discardInputLine();
-    if (result != 1) {
+    int *selection[] = {&option};
+    result = readIntegerLine(selection, 1);
+    if (result != 1 || (option != 1 && option != 2)) {
+        if (result >= 0) puts("Invalid option. Please try again.");
         return;
     }
     
@@ -196,11 +195,11 @@ int main() {
     while (1) {
         clearScreen();
         displayMenu();
-        int result = scanf("%d", &choice);
-        if (result == EOF) {
+        int *selection[] = {&choice};
+        int result = readIntegerLine(selection, 1);
+        if (result == -1) {
             return 0;
         }
-        discardInputLine();
         if (result != 1) {
             choice = 0;  // Use the existing invalid-option path.
         }
