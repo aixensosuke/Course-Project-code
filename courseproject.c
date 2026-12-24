@@ -191,6 +191,8 @@ void displayMenu() {
 
 int main() {
     int choice;
+    // Keep prompts and live clock frames visible when stdout is a pipe.
+    setvbuf(stdout, NULL, _IONBF, 0);
 
     while (1) {
         clearScreen();

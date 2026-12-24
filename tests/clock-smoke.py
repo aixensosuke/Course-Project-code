@@ -1,7 +1,10 @@
 """Exercise the real clock CLI with a compiled temporary binary."""
+import os
 import pathlib
+import selectors
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -20,6 +23,62 @@ class ClockSmoke(unittest.TestCase):
         result = subprocess.run([str(self.binary)], input=data, text=True,
                                 capture_output=True, timeout=5, check=True)
         return result.stdout
+
+    def wait_for_output(self, process, marker, output=b""):
+        # Read a pipe rather than a terminal: stdout is normally block-buffered.
+        deadline = time.monotonic() + 3
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            while marker not in output:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not selector.select(remaining):
+                    self.fail(f"Timed out waiting for {marker!r}; got {output!r}")
+                chunk = os.read(process.stdout.fileno(), 4096)
+                if not chunk:
+                    self.fail(f"Clock exited before displaying {marker!r}")
+                output += chunk
+        return output
+
+    def test_live_stopwatch_flushes_prompt_and_frames(self):
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                output = self.wait_for_output(process, b"Select an option: ")
+                process.stdin.write(b"2\n")
+                process.stdin.flush()
+                output = self.wait_for_output(process, b"00:00:00", output)
+                output = self.wait_for_output(process, b"Press Ctrl+C to exit", output)
+                self.wait_for_output(process, b"00:00:01", output)
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
+    def test_live_world_clock_emits_frame_before_exit(self):
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                process.stdin.write(b"1\n")
+                process.stdin.flush()
+                self.wait_for_output(process, b"Japan")
+                self.assertIsNone(process.poll())
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
+    def test_time_submenu_flushes_prompts(self):
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                output = self.wait_for_output(process, b"Select an option: ")
+                process.stdin.write(b"3\n")
+                process.stdin.flush()
+                output = self.wait_for_output(process, b"Enter time (HH MM SS): ", output)
+                process.stdin.write(b"0 15 30\n")
+                process.stdin.flush()
+                self.wait_for_output(process, b"Select option: ", output)
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
 
     def test_timer_rejects_negative_and_invalid_units(self):
         for value in ("-1 0 0", "0 60 0", "0 0 60", "100 0 0"):
