@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <time.h>
 #include <unistd.h>
@@ -45,40 +46,70 @@ void displayAllTimes(int utc_hour, int minutes, int seconds) {
     printf("  +--------------------------------+\n");
 }
 
+// Use a monotonic clock so system time corrections and scheduling pauses do not
+// change the measured duration. Return -1 if the clock is unavailable.
+static long long elapsedSeconds(const struct timespec *start) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) == -1) {
+        perror("Could not read monotonic clock");
+        return -1;
+    }
+    long long elapsed = (long long)now.tv_sec - (long long)start->tv_sec;
+    if (now.tv_nsec < start->tv_nsec) {
+        elapsed--;
+    }
+    return elapsed;
+}
+
 void startStopwatch() {
-    int hours = 0, minutes = 0, seconds = 0;
+    struct timespec start;
+    if (clock_gettime(CLOCK_MONOTONIC, &start) == -1) {
+        perror("Could not start stopwatch");
+        return;
+    }
     while (1) {
+        long long elapsed = elapsedSeconds(&start);
+        if (elapsed < 0) {
+            return;
+        }
+        long long hours = elapsed / 3600;
+        int minutes = (int)((elapsed % 3600) / 60);
+        int seconds = (int)(elapsed % 60);
         clearScreen();
         printf("  +--------------------------------+\n");
         printf("  |          Stopwatch             |\n");
         printf("  +--------------------------------+\n");
-        printf("  |            %02d:%02d:%02d            |\n", hours, minutes, seconds);
+        printf("  |            %02lld:%02d:%02d            |\n", hours, minutes, seconds);
         printf("  +--------------------------------+\n");
         printf("  | Press Ctrl+C to exit          |\n");
         printf("  +--------------------------------+\n");
-        
+
         sleep(1);
-        seconds++;
-        if (seconds == 60) {
-            seconds = 0;
-            minutes++;
-        }
-        if (minutes == 60) {
-            minutes = 0;
-            hours++;
-        }
     }
 }
 
 void startTimer(int hours, int minutes, int seconds) {
     int total_seconds = hours * 3600 + minutes * 60 + seconds;
-    
-    while (total_seconds > 0) {
+    struct timespec start;
+    if (clock_gettime(CLOCK_MONOTONIC, &start) == -1) {
+        perror("Could not start timer");
+        return;
+    }
+
+    while (1) {
+        long long elapsed = elapsedSeconds(&start);
+        if (elapsed < 0) {
+            return;
+        }
+        if (elapsed >= total_seconds) {
+            break;
+        }
+        int remaining = total_seconds - (int)elapsed;
         clearScreen();
-        hours = total_seconds / 3600;
-        minutes = (total_seconds % 3600) / 60;
-        seconds = total_seconds % 60;
-        
+        hours = remaining / 3600;
+        minutes = (remaining % 3600) / 60;
+        seconds = remaining % 60;
+
         printf("  +--------------------------------+\n");
         printf("  |            Timer               |\n");
         printf("  +--------------------------------+\n");
@@ -86,18 +117,15 @@ void startTimer(int hours, int minutes, int seconds) {
         printf("  +--------------------------------+\n");
         printf("  | Press Ctrl+C to exit          |\n");
         printf("  +--------------------------------+\n");
-        
+
         sleep(1);
-        total_seconds--;
     }
-    
-    if (total_seconds == 0) {
-        clearScreen();
-        printf("\n\n  +--------------------------------+\n");
-        printf("  |         Time's Up!!!           |\n");
-        printf("  +--------------------------------+\n");
-        sleep(2);
-    }
+
+    clearScreen();
+    printf("\n\n  +--------------------------------+\n");
+    printf("  |         Time's Up!!!           |\n");
+    printf("  +--------------------------------+\n");
+    sleep(2);
 }
 
 static void discardInputLine(void) {

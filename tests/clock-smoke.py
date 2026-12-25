@@ -1,7 +1,9 @@
 """Exercise the real clock CLI with a compiled temporary binary."""
 import os
 import pathlib
+import re
 import selectors
+import signal
 import subprocess
 import tempfile
 import time
@@ -76,6 +78,48 @@ class ClockSmoke(unittest.TestCase):
                 process.stdin.write(b"0 15 30\n")
                 process.stdin.flush()
                 self.wait_for_output(process, b"Select option: ", output)
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
+    def pause_clock(self, process):
+        # A stopped process cannot update its frame, but elapsed time keeps
+        # advancing. Resume even if the test is interrupted.
+        process.send_signal(signal.SIGSTOP)
+        try:
+            time.sleep(2.3)
+        finally:
+            process.send_signal(signal.SIGCONT)
+
+    def test_stopwatch_counts_elapsed_time_across_process_pause(self):
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                process.stdin.write(b"2\n")
+                process.stdin.flush()
+                self.wait_for_output(process, b"Press Ctrl+C to exit")
+                self.pause_clock(process)
+                output = self.wait_for_output(process, b"00:00:")
+                # Read through the next frame in case the pipe split its time.
+                output = self.wait_for_output(process, b"Press Ctrl+C to exit", output)
+                match = re.search(rb"(\d+):(\d+):(\d+)", output)
+                self.assertIsNotNone(match, output)
+                hours, minutes, seconds = map(int, match.groups())
+                self.assertGreaterEqual(hours * 3600 + minutes * 60 + seconds, 2)
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
+    def test_timer_expires_while_process_is_paused(self):
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                process.stdin.write(b"3\n0 0 2\n2\n")
+                process.stdin.flush()
+                self.wait_for_output(process, b"Press Ctrl+C to exit")
+                self.pause_clock(process)
+                output = self.wait_for_output(process, b"Time's Up")
+                self.assertNotIn(b"00:00:01", output)
             finally:
                 process.terminate()
                 process.wait(timeout=5)
