@@ -24,7 +24,7 @@ void displayWorldTime(int base_hour, int minutes, int seconds, struct WorldTime 
     printf("  |  %-14s %02d:%02d:%02d  |\n", city.location, city_hour, city_minutes, seconds);
 }
 
-void displayAllTimes(int utc_hour, int minutes, int seconds) {
+void displayAllTimes(int utc_hour, int minutes, int seconds, int live) {
     struct WorldTime cities[] = {
         {"UTC", 0},
         {"India", 330},
@@ -42,8 +42,10 @@ void displayAllTimes(int utc_hour, int minutes, int seconds) {
     }
     
     printf("  +--------------------------------+\n");
-    printf("  | Press Ctrl+C to exit          |\n");
-    printf("  +--------------------------------+\n");
+    if (live) {
+        printf("  | Press Ctrl+C to exit          |\n");
+        printf("  +--------------------------------+\n");
+    }
 }
 
 // Use a monotonic clock so system time corrections and scheduling pauses do not
@@ -163,7 +165,8 @@ static int readIntegerLine(int *const fields[], size_t field_count) {
     return *cursor == '\0';
 }
 
-void inputTime() {
+// Return 1 when a manual time result should stay visible above the menu.
+int inputTime(void) {
     int hours, minutes, seconds;
     printf("Enter time (HH MM SS): ");
     int *fields[] = {&hours, &minutes, &seconds};
@@ -172,7 +175,7 @@ void inputTime() {
         if (result == 0) {
             printf("Invalid input!\n");
         }
-        return;
+        return 0;
     }
 
     printf("\n1. Use as UTC World Clock Time\n");
@@ -184,25 +187,27 @@ void inputTime() {
     result = readIntegerLine(selection, 1);
     if (result != 1 || (option != 1 && option != 2)) {
         if (result >= 0) puts("Invalid option. Please try again.");
-        return;
+        return 0;
     }
     
     if (option == 1) {
         if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 ||
             seconds < 0 || seconds > 59) {
             puts("Invalid UTC time!");
-            return;
+            return 0;
         }
         clearScreen();
-        displayAllTimes(hours, minutes, seconds);
+        displayAllTimes(hours, minutes, seconds, 0);
+        return 1;
     } else if (option == 2) {
         if (hours < 0 || hours > 99 || minutes < 0 || minutes > 59 ||
             seconds < 0 || seconds > 59) {
             puts("Invalid timer duration! Use 0–99 hours, 0–59 minutes and seconds.");
-            return;
+            return 0;
         }
         startTimer(hours, minutes, seconds);
     }
+    return 0;
 }
 
 void displayMenu() {
@@ -219,11 +224,15 @@ void displayMenu() {
 
 int main() {
     int choice;
+    int preserveResult = 0;
     // Keep prompts and live clock frames visible when stdout is a pipe.
     setvbuf(stdout, NULL, _IONBF, 0);
 
     while (1) {
-        clearScreen();
+        if (!preserveResult) {
+            clearScreen();
+        }
+        preserveResult = 0;
         displayMenu();
         int *selection[] = {&choice};
         int result = readIntegerLine(selection, 1);
@@ -244,7 +253,7 @@ int main() {
                         return 1;
                     }
                     clearScreen();
-                    displayAllTimes(utc->tm_hour, utc->tm_min, utc->tm_sec);
+                    displayAllTimes(utc->tm_hour, utc->tm_min, utc->tm_sec, 1);
                     sleep(1);
                 }
                 break;
@@ -252,7 +261,7 @@ int main() {
                 startStopwatch();
                 break;
             case 3:
-                inputTime();
+                preserveResult = inputTime();
                 break;
             case 4:
                 exit(0);

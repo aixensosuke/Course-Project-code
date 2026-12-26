@@ -147,6 +147,28 @@ class ClockSmoke(unittest.TestCase):
         self.assertIn("Invalid option", output)
         self.assertNotIn("India          05:45:30", output)
 
+    def test_manual_world_time_remains_visible_at_next_prompt(self):
+        # A real terminal interprets ESC[H ESC[J as a clear screen. The
+        # manually calculated result must survive until the next selection.
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                self.wait_for_output(process, b"Select an option: ")
+                process.stdin.write(b"3\n0 15 30\n1\n")
+                process.stdin.flush()
+                output = self.wait_for_output(process, b"Select an option: ")
+                self.assertIn(b"India          05:45:30", output)
+                visible_frame = output.rsplit(b"\x1b[H\x1b[J", 1)[-1]
+                self.assertIn(b"India          05:45:30", visible_frame)
+                self.assertNotIn(b"Press Ctrl+C to exit", visible_frame)
+                process.stdin.write(b"4\n")
+                process.stdin.flush()
+                self.assertEqual(process.wait(timeout=5), 0)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=5)
+
     def test_world_time(self):
         self.assertIn("India          05:45:30", self.run_clock("3\n0 15 30\n1\n4\n"))
 
