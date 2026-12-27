@@ -90,18 +90,19 @@ void startStopwatch() {
     }
 }
 
-void startTimer(int hours, int minutes, int seconds) {
+// Return 1 on completion so the notification stays visible above the menu.
+static int startTimer(int hours, int minutes, int seconds) {
     int total_seconds = hours * 3600 + minutes * 60 + seconds;
     struct timespec start;
     if (clock_gettime(CLOCK_MONOTONIC, &start) == -1) {
         perror("Could not start timer");
-        return;
+        return 0;
     }
 
     while (1) {
         long long elapsed = elapsedSeconds(&start);
         if (elapsed < 0) {
-            return;
+            return 0;
         }
         if (elapsed >= total_seconds) {
             break;
@@ -127,7 +128,7 @@ void startTimer(int hours, int minutes, int seconds) {
     printf("\n\n  +--------------------------------+\n");
     printf("  |         Time's Up!!!           |\n");
     printf("  +--------------------------------+\n");
-    sleep(2);
+    return 1;
 }
 
 static void discardInputLine(void) {
@@ -165,7 +166,7 @@ static int readIntegerLine(int *const fields[], size_t field_count) {
     return *cursor == '\0';
 }
 
-// Return 1 when a manual time result should stay visible above the menu.
+// Return 1 when a manual time or completed timer should stay visible above the menu.
 int inputTime(void) {
     int hours, minutes, seconds;
     printf("Enter time (HH MM SS): ");
@@ -205,7 +206,7 @@ int inputTime(void) {
             puts("Invalid timer duration! Use 0–99 hours, 0–59 minutes and seconds.");
             return 0;
         }
-        startTimer(hours, minutes, seconds);
+        return startTimer(hours, minutes, seconds);
     }
     return 0;
 }

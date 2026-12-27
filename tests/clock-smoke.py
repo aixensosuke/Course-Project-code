@@ -132,6 +132,14 @@ class ClockSmoke(unittest.TestCase):
     def test_timer_zero_completes(self):
         self.assertIn("Time's Up", self.run_clock("3\n0 0 0\n2\n4\n"))
 
+    def test_finished_timer_stays_visible_until_next_selection(self):
+        # A user may step away while the timer is running. The result
+        # must not be cleared when the program returns to the menu.
+        output = self.run_clock("3\n0 0 1\n2\n4\n")
+        visible_frame = output.rsplit("\x1b[H\x1b[J", 1)[-1]
+        self.assertIn("Time's Up", visible_frame)
+        self.assertIn("Select an option: ", visible_frame)
+
     def test_input_rejects_overflow_and_trailing_text(self):
         for value in ("999999999999999999999999 0 0", "10 20 30 junk"):
             with self.subTest(value=value):

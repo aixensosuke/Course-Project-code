@@ -45,4 +45,4 @@ From the repository root, run `bash tests/smoke.sh` (requires Bash and awk). The
 
 ## World clock and timer (C)
 
-Compile with `cc -std=c11 -Wall -Wextra courseproject.c -o clock`, then run `./clock`. Option 3 accepts a UTC time (hours 0–23) or a timer duration (hours 0–99); minutes and seconds must each be 0–59. Run `python3 tests/clock-smoke.py` for the clock and timer regression tests.
+Compile with `cc -std=c11 -Wall -Wextra courseproject.c -o clock`, then run `./clock`. Option 3 accepts a UTC time (hours 0–23) or a timer duration (hours 0–99); minutes and seconds must each be 0–59. When a timer expires, its completion message remains visible above the menu until the next selection. Run `python3 tests/clock-smoke.py` for the clock and timer regression tests.
