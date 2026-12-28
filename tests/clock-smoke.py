@@ -177,6 +177,21 @@ class ClockSmoke(unittest.TestCase):
                     process.terminate()
                     process.wait(timeout=5)
 
+    def test_time_input_errors_remain_visible_at_next_prompt(self):
+        # Unlike a live display, an error needs to remain visible until the
+        # user can read it and choose another menu option.
+        cases = (
+            ("3\nwrong\n4\n", "Invalid input!"),
+            ("3\n0 15 30\n3\n4\n", "Invalid option"),
+            ("3\n24 0 0\n1\n4\n", "Invalid UTC time!"),
+            ("3\n0 60 0\n2\n4\n", "Invalid timer duration!"),
+        )
+        for data, expected in cases:
+            with self.subTest(expected=expected):
+                visible_frame = self.run_clock(data).rsplit("\x1b[H\x1b[J", 1)[-1]
+                self.assertIn(expected, visible_frame)
+                self.assertIn("Select an option: ", visible_frame)
+
     def test_world_time(self):
         self.assertIn("India          05:45:30", self.run_clock("3\n0 15 30\n1\n4\n"))
 

@@ -166,7 +166,7 @@ static int readIntegerLine(int *const fields[], size_t field_count) {
     return *cursor == '\0';
 }
 
-// Return 1 when a manual time or completed timer should stay visible above the menu.
+// Return 1 when a time, timer result, or error should remain visible above the menu.
 int inputTime(void) {
     int hours, minutes, seconds;
     printf("Enter time (HH MM SS): ");
@@ -175,6 +175,7 @@ int inputTime(void) {
     if (result != 1) {
         if (result == 0) {
             printf("Invalid input!\n");
+            return 1;
         }
         return 0;
     }
@@ -187,7 +188,10 @@ int inputTime(void) {
     int *selection[] = {&option};
     result = readIntegerLine(selection, 1);
     if (result != 1 || (option != 1 && option != 2)) {
-        if (result >= 0) puts("Invalid option. Please try again.");
+        if (result >= 0) {
+            puts("Invalid option. Please try again.");
+            return 1;
+        }
         return 0;
     }
     
@@ -195,7 +199,7 @@ int inputTime(void) {
         if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 ||
             seconds < 0 || seconds > 59) {
             puts("Invalid UTC time!");
-            return 0;
+            return 1;
         }
         clearScreen();
         displayAllTimes(hours, minutes, seconds, 0);
@@ -204,7 +208,7 @@ int inputTime(void) {
         if (hours < 0 || hours > 99 || minutes < 0 || minutes > 59 ||
             seconds < 0 || seconds > 59) {
             puts("Invalid timer duration! Use 0–99 hours, 0–59 minutes and seconds.");
-            return 0;
+            return 1;
         }
         return startTimer(hours, minutes, seconds);
     }
