@@ -272,8 +272,9 @@ int main() {
                 exit(0);
                 break;
             default:
+                clearScreen();
                 printf("Invalid option. Please try again.\n");
-                sleep(1);
+                preserveResult = 1;
         }
     }
     return 0;

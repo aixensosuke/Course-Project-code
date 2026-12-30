@@ -150,6 +150,14 @@ class ClockSmoke(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIn("Invalid option", self.run_clock(f"{value}\n4\n"))
 
+    def test_menu_error_remains_visible_at_next_prompt(self):
+        cases = ("0", "5", "not-a-choice", "4 junk")
+        for choice in cases:
+            with self.subTest(choice=choice):
+                frame = self.run_clock(f"{choice}\n4\n").rsplit("\x1b[H\x1b[J", 1)[-1]
+                self.assertIn("Invalid option", frame)
+                self.assertIn("Select an option: ", frame)
+
     def test_time_submenu_rejects_trailing_text(self):
         output = self.run_clock("3\n0 15 30\n1 junk\n4\n")
         self.assertIn("Invalid option", output)
