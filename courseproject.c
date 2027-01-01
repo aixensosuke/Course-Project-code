@@ -7,6 +7,35 @@
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
+#include <signal.h>
+
+// Only active live views intercept Ctrl+C. The main menu keeps the usual
+// terminal interrupt behavior.
+static volatile sig_atomic_t stopLiveView = 0;
+
+static void requestMenu(int signum) {
+    (void)signum;
+    stopLiveView = 1;
+}
+
+static int beginLiveView(struct sigaction *previous) {
+    struct sigaction action = {0};
+    action.sa_handler = requestMenu;
+    sigemptyset(&action.sa_mask);
+    stopLiveView = 0;
+    if (sigaction(SIGINT, &action, previous) == -1) {
+        perror("Could not configure Ctrl+C");
+        return 0;
+    }
+    return 1;
+}
+
+static void endLiveView(const struct sigaction *previous) {
+    if (sigaction(SIGINT, previous, NULL) == -1) {
+        perror("Could not restore Ctrl+C");
+        exit(EXIT_FAILURE);
+    }
+}
 
 void clearScreen() {
     printf("\033[H\033[J");
@@ -43,7 +72,7 @@ void displayAllTimes(int utc_hour, int minutes, int seconds, int live) {
     
     printf("  +--------------------------------+\n");
     if (live) {
-        printf("  | Press Ctrl+C to exit          |\n");
+        printf("  | Press Ctrl+C for menu         |\n");
         printf("  +--------------------------------+\n");
     }
 }
@@ -69,7 +98,7 @@ void startStopwatch() {
         perror("Could not start stopwatch");
         return;
     }
-    while (1) {
+    while (!stopLiveView) {
         long long elapsed = elapsedSeconds(&start);
         if (elapsed < 0) {
             return;
@@ -83,7 +112,7 @@ void startStopwatch() {
         printf("  +--------------------------------+\n");
         printf("  |            %02lld:%02d:%02d            |\n", hours, minutes, seconds);
         printf("  +--------------------------------+\n");
-        printf("  | Press Ctrl+C to exit          |\n");
+        printf("  | Press Ctrl+C for menu         |\n");
         printf("  +--------------------------------+\n");
 
         sleep(1);
@@ -99,7 +128,7 @@ static int startTimer(int hours, int minutes, int seconds) {
         return 0;
     }
 
-    while (1) {
+    while (!stopLiveView) {
         long long elapsed = elapsedSeconds(&start);
         if (elapsed < 0) {
             return 0;
@@ -118,13 +147,17 @@ static int startTimer(int hours, int minutes, int seconds) {
         printf("  +--------------------------------+\n");
         printf("  |            %02d:%02d:%02d            |\n", hours, minutes, seconds);
         printf("  +--------------------------------+\n");
-        printf("  | Press Ctrl+C to exit          |\n");
+        printf("  | Press Ctrl+C for menu         |\n");
         printf("  +--------------------------------+\n");
 
         sleep(1);
     }
 
     clearScreen();
+    if (stopLiveView) {
+        puts("Timer cancelled.");
+        return 1;
+    }
     printf("\n\n  +--------------------------------+\n");
     printf("  |         Time's Up!!!           |\n");
     printf("  +--------------------------------+\n");
@@ -210,7 +243,13 @@ int inputTime(void) {
             puts("Invalid timer duration! Use 0–99 hours, 0–59 minutes and seconds.");
             return 1;
         }
-        return startTimer(hours, minutes, seconds);
+        struct sigaction previous;
+        if (!beginLiveView(&previous)) {
+            return 0;
+        }
+        int result = startTimer(hours, minutes, seconds);
+        endLiveView(&previous);
+        return result;
     }
     return 0;
 }
@@ -249,22 +288,35 @@ int main() {
         }
 
         switch (choice) {
-            case 1:
-                while (1) {
+            case 1: {
+                struct sigaction previous;
+                if (!beginLiveView(&previous)) {
+                    return EXIT_FAILURE;
+                }
+                while (!stopLiveView) {
                     time_t now = time(NULL);
                     struct tm *utc = gmtime(&now);
                     if (!utc) {
                         fputs("Could not read UTC time.\n", stderr);
+                        endLiveView(&previous);
                         return 1;
                     }
                     clearScreen();
                     displayAllTimes(utc->tm_hour, utc->tm_min, utc->tm_sec, 1);
                     sleep(1);
                 }
+                endLiveView(&previous);
                 break;
-            case 2:
+            }
+            case 2: {
+                struct sigaction previous;
+                if (!beginLiveView(&previous)) {
+                    return EXIT_FAILURE;
+                }
                 startStopwatch();
+                endLiveView(&previous);
                 break;
+            }
             case 3:
                 preserveResult = inputTime();
                 break;

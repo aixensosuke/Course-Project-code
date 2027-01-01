@@ -49,7 +49,7 @@ class ClockSmoke(unittest.TestCase):
                 process.stdin.write(b"2\n")
                 process.stdin.flush()
                 output = self.wait_for_output(process, b"00:00:00", output)
-                output = self.wait_for_output(process, b"Press Ctrl+C to exit", output)
+                output = self.wait_for_output(process, b"Press Ctrl+C for menu", output)
                 self.wait_for_output(process, b"00:00:01", output)
             finally:
                 process.terminate()
@@ -97,11 +97,11 @@ class ClockSmoke(unittest.TestCase):
             try:
                 process.stdin.write(b"2\n")
                 process.stdin.flush()
-                self.wait_for_output(process, b"Press Ctrl+C to exit")
+                self.wait_for_output(process, b"Press Ctrl+C for menu")
                 self.pause_clock(process)
                 output = self.wait_for_output(process, b"00:00:")
                 # Read through the next frame in case the pipe split its time.
-                output = self.wait_for_output(process, b"Press Ctrl+C to exit", output)
+                output = self.wait_for_output(process, b"Press Ctrl+C for menu", output)
                 match = re.search(rb"(\d+):(\d+):(\d+)", output)
                 self.assertIsNotNone(match, output)
                 hours, minutes, seconds = map(int, match.groups())
@@ -116,13 +116,56 @@ class ClockSmoke(unittest.TestCase):
             try:
                 process.stdin.write(b"3\n0 0 2\n2\n")
                 process.stdin.flush()
-                self.wait_for_output(process, b"Press Ctrl+C to exit")
+                self.wait_for_output(process, b"Press Ctrl+C for menu")
                 self.pause_clock(process)
                 output = self.wait_for_output(process, b"Time's Up")
                 self.assertNotIn(b"00:00:01", output)
             finally:
                 process.terminate()
                 process.wait(timeout=5)
+
+    def test_ctrl_c_leaves_live_view_without_exiting_program(self):
+        # Exercise the real CLI, not just the signal flag. Run the next
+        # live view in the same process to catch stale cancellation state.
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                self.wait_for_output(process, b"Select an option: ")
+                for data, marker in (
+                    (b"1\n", b"Japan"),
+                    (b"2\n", b"00:00:00"),
+                    (b"3\n0 0 30\n2\n", b"00:00:30"),
+                ):
+                    with self.subTest(marker=marker):
+                        process.stdin.write(data)
+                        process.stdin.flush()
+                        output = self.wait_for_output(process, marker)
+                        self.wait_for_output(process, b"Press Ctrl+C for menu", output)
+                        process.send_signal(signal.SIGINT)
+                        visible = self.wait_for_output(process, b"Select an option: ")
+                        self.assertIsNone(process.poll())
+                        if data.startswith(b"3"):
+                            self.assertIn(b"Timer cancelled.", visible)
+                            self.assertNotIn(b"Time's Up", visible)
+                process.stdin.write(b"4\n")
+                process.stdin.flush()
+                self.assertEqual(process.wait(timeout=5), 0)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=5)
+
+    def test_ctrl_c_at_menu_retains_normal_interrupt(self):
+        with subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                self.wait_for_output(process, b"Select an option: ")
+                process.send_signal(signal.SIGINT)
+                self.assertEqual(process.wait(timeout=5), -signal.SIGINT)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=5)
 
     def test_timer_rejects_negative_and_invalid_units(self):
         for value in ("-1 0 0", "0 60 0", "0 0 60", "100 0 0"):
@@ -176,7 +219,7 @@ class ClockSmoke(unittest.TestCase):
                 self.assertIn(b"India          05:45:30", output)
                 visible_frame = output.rsplit(b"\x1b[H\x1b[J", 1)[-1]
                 self.assertIn(b"India          05:45:30", visible_frame)
-                self.assertNotIn(b"Press Ctrl+C to exit", visible_frame)
+                self.assertNotIn(b"Press Ctrl+C for menu", visible_frame)
                 process.stdin.write(b"4\n")
                 process.stdin.flush()
                 self.assertEqual(process.wait(timeout=5), 0)
